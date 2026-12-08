@@ -215,16 +215,49 @@ decide_headers() {
     ask "Run 'hyprpm update' now?" || die "hyprpm left as it was; nothing changed"
 }
 
-# a failed update/build must not leave you with no glass plugin: put back what we removed
-restore_removed() {
-    local entry name url rev
-    for entry in "${REMOVE_REPOS[@]}"; do
-        IFS=$'\t' read -r name url rev <<<"$entry"
-        owns_repo "$name" "$url" && continue          # our own old build: nothing to restore
-        warn "putting back '$name' ($url${rev:+ @ ${rev:0:12}})"
-        if hyprpm add "$url" ${rev:+"$rev"} && hyprpm enable hyprglass; then hyprpm reload -n || true
-        else warn "could not re-add it; run: hyprpm add $url${rev:+ $rev} && hyprpm enable hyprglass"; fi
+# Setup must not leave you without the HyprGlass you had. From the first `hyprpm remove`
+# until the new build is enabled, every way out (a failed step, any other error, Ctrl+C)
+# runs undo_hyprpm: it takes out the half-done build and puts back each HyprGlass it removed.
+PUT_BACK=()         # removed repos Liquid Glass didn't install, "name<TAB>url<TAB>rev"
+OWN_REPLACED=""     # Liquid Glass's own earlier build was removed (its source is already replaced)
+ADDING=""           # `hyprpm add` of the new build has started
+UNDO=""             # set while hyprpm is part-way through the change
+our_repo_in_hyprpm() {
+    local st
+    for st in "$HYPRPM_DIR"/*/state.toml; do
+        [ "$(state_val name "$st")" = HyprGlassLiquid ] && [ "$(state_val url "$st")" = "$PLUGIN_SRC" ] && return 0
     done
+    return 1
+}
+undo_hyprpm() {
+    local rc=$? entry name url rev back=""
+    [ -n "$UNDO" ] && [ "$rc" -ne 0 ] || return 0
+    UNDO=""
+    set +e
+    if [ ${#PUT_BACK[@]} -gt 0 ]; then
+        # the half-done build provides the same plugin, so it goes first
+        if [ -n "$ADDING" ] && our_repo_in_hyprpm; then
+            warn "taking out the new build so the HyprGlass you had can come back"
+            if hyprpm remove HyprGlassLiquid; then rm -f "$CONF/hyprpm-repo"
+            else
+                warn "hyprpm could not remove it, so nothing was put back. Run: hyprpm remove HyprGlassLiquid"
+                for entry in "${PUT_BACK[@]}"; do
+                    IFS=$'\t' read -r name url rev <<<"$entry"
+                    warn "then: hyprpm add $url${rev:+ $rev} && hyprpm enable hyprglass"
+                done
+                return "$rc"
+            fi
+        fi
+        for entry in "${PUT_BACK[@]}"; do
+            IFS=$'\t' read -r name url rev <<<"$entry"
+            warn "putting back '$name' ($url${rev:+ @ ${rev:0:12}})"
+            if hyprpm add "$url" ${rev:+"$rev"} && hyprpm enable hyprglass; then back=1
+            else warn "could not put it back; run: hyprpm add $url${rev:+ $rev} && hyprpm enable hyprglass"; fi
+        done
+        [ -z "$back" ] || hyprpm reload -n
+    fi
+    [ -z "$OWN_REPLACED" ] || warn "Liquid Glass's own earlier build was removed to make room and can't be put back; run setup again once the problem above is fixed"
+    return "$rc"
 }
 
 install_pkgs() {
@@ -262,24 +295,36 @@ plugin_step() {
     git -C "$PLUGIN_SRC" fsck --no-progress --no-dangling >/dev/null || die "fetched source failed git fsck"
     echo "$HYPRGLASS_REV" > "$CONF/plugin-rev"      # the source is ours only while it is still exactly this
 
-    local entry
+    trap undo_hyprpm EXIT
+    trap 'exit 130' INT
+    trap 'exit 143' TERM
+    local entry name url rev
     for entry in "${REMOVE_REPOS[@]}"; do
-        say "hyprpm: removing ${entry%%$'\t'*}"
-        hyprpm remove "${entry%%$'\t'*}" || die "hyprpm could not remove '${entry%%$'\t'*}' (its own message is above); nothing was built"
+        IFS=$'\t' read -r name url rev <<<"$entry"
+        say "hyprpm: removing $name"
+        UNDO=1
+        hyprpm remove "$name" || die "hyprpm could not remove '$name' (its own message is above); nothing was built"
+        if owns_repo "$name" "$url"; then OWN_REPLACED=1; else PUT_BACK+=("$entry"); fi
     done
 
     if [ -n "$NEED_HEADERS" ]; then
         say "hyprpm: fetching Hyprland headers (can take a few minutes)"
-        hyprpm update || { restore_removed; die "hyprpm update failed"; }
+        hyprpm update || die "hyprpm update failed"
     fi
 
     say "hyprpm: building HyprGlass Liquid ${HYPRGLASS_REV:0:12}"
     # no revision argument: the local copy's HEAD is exactly HYPRGLASS_REV, and hyprpm only reads the
     # manifest's commit_pins (the build for this Hyprland, all in HYPRGLASS_REV's history) when given none
-    hyprpm add "$PLUGIN_SRC" || { restore_removed; die "building HyprGlass Liquid failed"; }
+    ADDING=1
+    hyprpm add "$PLUGIN_SRC" || die "building HyprGlass Liquid failed"
     echo HyprGlassLiquid > "$CONF/hyprpm-repo"      # ownership record, checked by owns_repo / uninstall.sh
     # hyprpm add succeeds even when the build fails; enabling is where that shows
-    hyprpm enable hyprglass || die "HyprGlass Liquid didn't build for Hyprland $(hyprctl version -j | jq -r .tag); run 'hyprpm update -v' to see the compiler output"
+    if ! hyprpm enable hyprglass; then
+        local hint="; run 'hyprpm update -v' to see the compiler output"
+        [ ${#PUT_BACK[@]} -eq 0 ] || hint=""         # the failed build is taken out to put yours back
+        die "HyprGlass Liquid didn't build for Hyprland $(hyprctl version -j | jq -r .tag)$hint"
+    fi
+    UNDO=""                                         # the new build works: nothing to undo from here on
     hyprpm reload -n
 }
 

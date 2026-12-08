@@ -18,7 +18,7 @@ Apple-style Liquid Glass for your terminal on [Omarchy](https://omarchy.org): th
 
 It's built on [**HyprGlass**](https://github.com/hyprnux/hyprglass) by hyprnux (v0.11.0 on Hyprland 0.56.2, v1.0.0 on 0.57.0), through the [**HyprGlass Liquid**](https://github.com/fasi96/hyprglass) fork that adds the motion.
 
-New in 1.7: Hyprland 0.57 support, and everything HyprGlass added since 0.9 comes along, like glass on rotated screens, faster startup, and the plugin pausing instead of crashing on a Hyprland it wasn't built for. 1.7.1 fixes setup on Hyprland 0.56.2, where 1.7.0 tried to build the 0.57 plugin and failed.
+New in 1.7: Hyprland 0.57 support, and everything HyprGlass added since 0.9 comes along, like glass on rotated screens, faster startup, and the plugin pausing instead of crashing on a Hyprland it wasn't built for. 1.7.1 fixes setup on Hyprland 0.56.2, where 1.7.0 tried to build the 0.57 plugin and failed. 1.7.2 makes setup put back the HyprGlass you had whichever step fails.
 
 ## Requirements
 
@@ -47,7 +47,7 @@ cd omarchy-liquid-glass
 
 Either way, open a **new terminal** afterwards, and press **Super+Ctrl+G** for Glass Tuner (or search "Glass Tuner" in the launcher).
 
-Setup lists everything it will do and asks first; without a terminal to ask in it changes nothing unless you pass `--yes`. It builds the plugin with `hyprpm`, so it may install missing build tools (`hyprpm base-devel cmake meson cpio pkgconf git`, shown in the list) and fetch Hyprland headers, which asks for your password and takes a few minutes the first time. Everything it adds to your config is fenced with `omarchy-liquid-glass` markers. Before it starts, it copies hyprland.lua, bindings.lua, autostart.lua and foot.ini, plus anything already sitting at a path it installs to, into `~/.config/omarchy-liquid-glass/backup-<time>/`. If you already have upstream HyprGlass in hyprpm, setup asks before replacing it (both provide the same plugin), and puts it back if the new build fails.
+Setup lists everything it will do and asks first; without a terminal to ask in it changes nothing unless you pass `--yes`. It builds the plugin with `hyprpm`, so it may install missing build tools (`hyprpm base-devel cmake meson cpio pkgconf git`, shown in the list) and fetch Hyprland headers, which asks for your password and takes a few minutes the first time. Everything it adds to your config is fenced with `omarchy-liquid-glass` markers. Before it starts, it copies hyprland.lua, bindings.lua, autostart.lua and foot.ini, plus anything already sitting at a path it installs to, into `~/.config/omarchy-liquid-glass/backup-<time>/`. If you already have upstream HyprGlass in hyprpm, setup asks before replacing it (both provide the same plugin), and puts it back if setup fails or is stopped before the new build works. Liquid Glass's own earlier build is replaced rather than kept, so if a rebuild fails, setup says so and you run it again once the problem is fixed.
 
 ## Glass Tuner
 
