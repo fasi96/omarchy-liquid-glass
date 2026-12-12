@@ -34,7 +34,7 @@ PLUGIN_REPO="https://github.com/fasi96/hyprglass"
 HYPRGLASS_REV="8e50998b7cc99afd5b26b1c2e0679bc45967cd1b"   # reviewed plugin commit; bump deliberately
 PLUGIN_SRC="$DEST/hyprglass-src"
 BUILD_PKGS=(base-devel cmake meson cpio pkgconf git)
-TESTED_HYPRLAND="0.56.2 0.57.0"   # each has its own reviewed commit in the fork's hyprpm.toml
+TESTED_HYPRLAND="0.56.2 0.57.0 0.57.2"   # each has its own reviewed commit in the fork's hyprpm.toml
 BEGIN="omarchy-liquid-glass >>>"
 END="<<< omarchy-liquid-glass"
 
@@ -104,7 +104,7 @@ ver=$(hyprctl version -j | jq -r .tag | sed 's/^v//')
 case " $TESTED_HYPRLAND " in *" $ver "*) ;; *) warn "Hyprland $ver: tested on ${TESTED_HYPRLAND// / and } only; the plugin may not build on other versions" ;; esac
 if [ -z "${LG_PLUGIN_ONLY:-}" ]; then
     term=$(xdg-terminal-exec --print-id 2>/dev/null || true)
-    case "$term" in *foot*) ;; *) warn "your default terminal is '${term:-unknown}': the glass shows through see-through windows, and Glass Tuner's terminal settings are for foot" ;; esac
+    case "$term" in *foot*) ;; *) warn "your default terminal is '${term:-unknown}': the glass shows through see-through windows, and Omarchy's Glassy windows (omarchy-theme-set-glass) give your terminal a see-through background" ;; esac
 fi
 
 # build tools hyprpm needs that aren't installed yet
@@ -278,9 +278,11 @@ plugin_step() {
     # manifest's commit_pins (the build for this Hyprland, all in HYPRGLASS_REV's history) when given none
     hyprpm add "$PLUGIN_SRC" || { restore_removed; die "building HyprGlass Liquid failed"; }
     echo HyprGlassLiquid > "$CONF/hyprpm-repo"      # ownership record, checked by owns_repo / uninstall.sh
-    # hyprpm add succeeds even when the build fails; enabling is where that shows
-    hyprpm enable hyprglass || die "HyprGlass Liquid didn't build for Hyprland $(hyprctl version -j | jq -r .tag); run 'hyprpm update -v' to see the compiler output"
+    hyprpm enable hyprglass || { restore_removed; die "could not enable hyprglass"; }
     hyprpm reload -n
+    # confirm Hyprland actually loaded the plugin, so a half-broken install can never look like a success
+    hyprctl plugin list | grep -q 'Plugin hyprglass' \
+        || { restore_removed; die "hyprglass built but did not load; re-run in a terminal to see hyprpm's error"; }
 }
 
 if [ -n "${LG_SKIP_PLUGIN:-}" ]; then say "LG_SKIP_PLUGIN set: skipping the plugin step (testing)"; else
