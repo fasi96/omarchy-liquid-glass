@@ -24,7 +24,7 @@ New in 1.7: Hyprland 0.57 support, and everything HyprGlass added since 0.9 come
 
 - Dependencies: `hyprpm` (its own Arch package since Hyprland 0.56.2-4) and `base-devel cmake meson cpio pkgconf git`, all installed for you if missing, `python3`, `jq`, `chromium` for the tuner window, `foot`.
 - Omarchy with **Hyprland 0.56.2 or 0.57.0**. Those are the tested versions; others may not build yet.
-- **foot** as your terminal (Omarchy's default). The glass shows through see-through windows, and Glass Tuner's terminal settings are for foot.
+- **foot** as your terminal for the full treatment (Omarchy's default): the tuner sets its transparency, padding, text colour and font weight, and pushes colours live. Any other terminal works too when it has a see-through background: enable Omarchy's Window Transparency > Glassy, or set the terminal's own background opacity. Setup warns when neither is the case; it never writes another terminal's config.
 - A few minutes for `hyprpm` to build the plugin the first time. It asks for your password to install build tools and Hyprland headers.
 
 ## Install
