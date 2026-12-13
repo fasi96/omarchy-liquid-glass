@@ -104,7 +104,27 @@ ver=$(hyprctl version -j | jq -r .tag | sed 's/^v//')
 case " $TESTED_HYPRLAND " in *" $ver "*) ;; *) warn "Hyprland $ver: tested on ${TESTED_HYPRLAND// / and } only; the plugin may not build on other versions" ;; esac
 if [ -z "${LG_PLUGIN_ONLY:-}" ]; then
     term=$(xdg-terminal-exec --print-id 2>/dev/null || true)
-    case "$term" in *foot*) ;; *) warn "your default terminal is '${term:-unknown}': the glass shows through see-through windows, and Glass Tuner's terminal settings are for foot" ;; esac
+    term=${term,,}      # desktop ids vary in case: com.mitchellh.Ghostty, Alacritty, ...
+    case "$term" in *foot*) ;; *)
+        # The glass refracts what is behind the window, so a terminal needs a
+        # see-through background. Glassy's fade (Window Transparency > Glassy)
+        # gives every window one; otherwise the terminal's own opacity must.
+        glassy="${XDG_STATE_HOME:-$HOME/.local/state}/omarchy/toggles/hypr/window-glassy.lua"
+        if [ ! -f "$glassy" ]; then
+            opacity_set=true
+            case "$term" in
+            *ghostty*)   grep -qsE '^[[:space:]]*background-opacity[[:space:]]*=' "$HOME/.config/ghostty/config" || opacity_set=false ;;
+            *kitty*)     grep -qsE '^[[:space:]]*background_opacity([[:space:]]*=|[[:space:]])' "$HOME/.config/kitty/kitty.conf" || opacity_set=false ;;
+            *alacritty*) grep -qsE '^[[:space:]]*(window\.)?opacity[[:space:]]*=' "$HOME/.config/alacritty/alacritty.toml" || opacity_set=false ;;
+            *)           opacity_set=unknown ;;   # some other terminal: we can't check its config
+            esac
+            case "$opacity_set" in
+            true) ;;
+            unknown) warn "your default terminal is '${term:-unknown}': the glass shows through see-through windows only. Enable Omarchy's Window Transparency > Glassy, or give your terminal a see-through background" ;;
+            *) warn "your default terminal is '${term:-unknown}': the glass needs a see-through background. Enable Omarchy's Window Transparency > Glassy, or set your terminal's own background opacity (if you set it another way, ignore this)" ;;
+            esac
+        fi ;;
+    esac
 fi
 
 # build tools hyprpm needs that aren't installed yet
