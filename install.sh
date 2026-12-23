@@ -249,6 +249,17 @@ our_repo_in_hyprpm() {
     done
     return 1
 }
+# Is the plugin loaded and working? Its options exist only then, which is also how the bar
+# button tells. The short wait is for Hyprland still loading the file when hyprpm returns.
+glass_running() {
+    local out _
+    for _ in 1 2 3 4 5 6; do
+        out=$(hyprctl getoption plugin:hyprglass:light_strength 2>/dev/null || true)
+        [ -n "$out" ] && [[ $out != *"no such option"* ]] && return 0
+        sleep 0.5
+    done
+    return 1
+}
 undo_hyprpm() {
     local rc=$? entry name url rev back=""
     [ -n "$UNDO" ] && [ "$rc" -ne 0 ] || return 0
@@ -344,8 +355,15 @@ plugin_step() {
         [ ${#PUT_BACK[@]} -eq 0 ] || hint=""         # the failed build is taken out to put yours back
         die "HyprGlass Liquid didn't build for Hyprland $(hyprctl version -j | jq -r .tag)$hint"
     fi
+    hyprpm reload -n || true                        # whether it loaded is checked next, with a message
+    # An enabled build can still not be running: Hyprland refused the file, or the plugin paused
+    # itself on a Hyprland it wasn't built for (a paused copy stays in `hyprctl plugin list`).
+    if ! glass_running; then
+        local why
+        why=$(hyprctl plugin list 2>/dev/null | sed -n '/^Plugin hyprglass /,/^$/s/^[[:space:]]*Description: //p' | head -n 1)
+        die "HyprGlass Liquid was built, but Hyprland isn't running it${why:+: $why}"
+    fi
     UNDO=""                                         # the new build works: nothing to undo from here on
-    hyprpm reload -n
 }
 
 if [ -n "${LG_SKIP_PLUGIN:-}" ]; then say "LG_SKIP_PLUGIN set: skipping the plugin step (testing)"; else
