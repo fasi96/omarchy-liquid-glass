@@ -106,9 +106,9 @@ if [ -z "${LG_PLUGIN_ONLY:-}" ]; then
     term=$(xdg-terminal-exec --print-id 2>/dev/null || true)
     term=${term,,}      # desktop ids vary in case: com.mitchellh.Ghostty, Alacritty, ...
     case "$term" in *foot*) ;; *)
-        # The glass refracts what is behind the window, so a terminal needs a
-        # see-through background. Glassy's fade (Window Transparency > Glassy)
-        # gives every window one; otherwise the terminal's own opacity must.
+        # The glass bends what is behind the window, so it only shows through a terminal
+        # you can see through. Omarchy's Glassy Windows fades every window as a whole,
+        # which is enough; otherwise the terminal's own background opacity has to do it.
         glassy="${XDG_STATE_HOME:-$HOME/.local/state}/omarchy/toggles/hypr/window-glassy.lua"
         if [ ! -f "$glassy" ]; then
             opacity_set=true
@@ -120,8 +120,8 @@ if [ -z "${LG_PLUGIN_ONLY:-}" ]; then
             esac
             case "$opacity_set" in
             true) ;;
-            unknown) warn "your default terminal is '${term:-unknown}': the glass shows through see-through windows only. Enable Omarchy's Window Transparency > Glassy, or give your terminal a see-through background" ;;
-            *) warn "your default terminal is '${term:-unknown}': the glass needs a see-through background. Enable Omarchy's Window Transparency > Glassy, or set your terminal's own background opacity (if you set it another way, ignore this)" ;;
+            unknown) warn "your default terminal is '${term:-unknown}': the glass shows through see-through windows only. Turn on Omarchy's Glassy Windows (Appearance > Windows > Window Opacity), or give your terminal a see-through background" ;;
+            *) warn "your default terminal is '${term:-unknown}': the glass needs a see-through background. Turn on Omarchy's Glassy Windows (Appearance > Windows > Window Opacity), or set your terminal's own background opacity (if you set it another way, ignore this)" ;;
             esac
         fi ;;
     esac
